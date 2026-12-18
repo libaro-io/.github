@@ -10,5 +10,4 @@
       pull-requests: write
     uses: libaro-io/.github/.github/workflows/dependabot.yml@main
     with:
-      php-version: '8.4'
       ci-result: ${{ needs.ci.result }}

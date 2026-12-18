@@ -4,8 +4,9 @@ on:
   workflow_call:
     inputs:
       php-version:
+        description: Overrides the version taken from composer.json and composer.lock
         type: string
-        default: '8.4'
+        default: ''
       node-version:
         description: Used when the project has no .nvmrc
         type: string
@@ -33,11 +34,34 @@ jobs:
         with:
           persist-credentials: false
 
+      # The lowest PHP that every locked package accepts, unless composer.json pins a platform.
+      - name: Choose the PHP version
+        id: php
+        if: hashFiles('composer.json') != ''
+        run: |
+          version="$PHP_VERSION"
+          if [ -z "$version" ]; then
+            version=$(jq -r '.config.platform.php // empty' composer.json | grep -oE '^[0-9]+\.[0-9]+' || true)
+          fi
+          if [ -z "$version" ]; then
+            version=$( {
+              jq -r '.require.php // empty' composer.json | grep -oE '[0-9]+\.[0-9]+' | head -1
+              if [ -f composer.lock ]; then jq -r "$LOCK_MINIMUM" composer.lock; fi
+            } | sort -t. -k1,1n -k2,2n | tail -1)
+          fi
+          echo "version=${version:-8.4}" >> "$GITHUB_OUTPUT"
+        env:
+          PHP_VERSION: ${{ inputs.php-version }}
+          LOCK_MINIMUM: >-
+            def minor: [scan("[0-9]+\\.[0-9]+")][0] // empty | split(".") | map(tonumber);
+            [.packages[]?.require.php // empty | [splits("\\|\\|?") | minor] | min // empty]
+            | max // empty | map(tostring) | join(".")
+
       - name: Setup PHP
         if: hashFiles('composer.json') != ''
         uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
-          php-version: ${{ inputs.php-version }}
+          php-version: ${{ steps.php.outputs.version }}
           tools: composer:v2
           coverage: none
 
