@@ -1,0 +1,14 @@
+  dependabot:
+    needs: ci
+    if: >-
+      always()
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.user.login == 'dependabot[bot]'
+      && github.event.pull_request.base.ref == 'develop'
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: libaro-io/.github/.github/workflows/dependabot.yml@main
+    with:
+      php-version: '8.4'
+      ci-result: ${{ needs.ci.result }}
