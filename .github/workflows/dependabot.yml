@@ -14,9 +14,10 @@ on:
         description: The result of the project's own CI job, when there is one
         type: string
         default: success
-      reviewer-team:
+      reviewers:
+        description: Comma-separated GitHub users asked to review what is not merged
         type: string
-        default: developers
+        default: martijnlibaro,KevinLibaro
 
 permissions:
   contents: read
@@ -142,9 +143,13 @@ jobs:
 
     steps:
       - name: Request a review
-        run: gh api --method POST "repos/$REPOSITORY/pulls/$PR_NUMBER/requested_reviewers" -f "team_reviewers[]=$REVIEWER_TEAM"
+        run: |
+          args=()
+          IFS=',' read -ra reviewers <<< "$REVIEWERS"
+          for reviewer in "${reviewers[@]}"; do args+=(-f "reviewers[]=$reviewer"); done
+          gh api --method POST "repos/$REPOSITORY/pulls/$PR_NUMBER/requested_reviewers" "${args[@]}"
         env:
           REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          REVIEWER_TEAM: ${{ inputs.reviewer-team }}
+          REVIEWERS: ${{ inputs.reviewers }}
           GH_TOKEN: ${{ github.token }}
