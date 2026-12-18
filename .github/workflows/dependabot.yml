@@ -86,19 +86,27 @@ jobs:
       - name: Check the lock files for major updates
         id: lock
         run: |
+          fetch() {
+            if gh api "repos/$REPOSITORY/contents/$1?ref=$2" -H "Accept: application/vnd.github.raw" > "$3" 2> error.txt; then return; fi
+            grep -q 'HTTP 404' error.txt || { cat error.txt >&2; exit 1; }
+            echo '{}' > "$3"
+          }
           lock_majors() {
-            gh api "repos/$REPOSITORY/contents/$1?ref=$BASE_SHA" -H "Accept: application/vnd.github.raw" > base.lock 2>/dev/null || echo '{}' > base.lock
-            gh api "repos/$REPOSITORY/contents/$1?ref=$HEAD_SHA" -H "Accept: application/vnd.github.raw" > head.lock 2>/dev/null || echo '{}' > head.lock
+            fetch "$1" "$BASE_SHA" base.lock
+            fetch "$1" "$HEAD_SHA" head.lock
             jq -rn --slurpfile base base.lock --slurpfile head head.lock "$2"'
               def major: (ltrimstr("v") | split(".")[0] | tonumber?) // 0;
-              (versions($base[0])) as $before
-              | versions($head[0]) | to_entries[]
-              | select($before[.key] and (.value | major) > ($before[.key] | major))
+              def highest: group_by(.name) | map({key: .[0].name, value: (map(.version | major) | max)}) | from_entries;
+              (packages($base[0]) | highest) as $before
+              | packages($head[0]) | highest | to_entries[]
+              | select($before[.key] and .value > $before[.key])
               | "\(.key) \($before[.key]) -> \(.value)"'
           }
-          composer='def versions(lock): lock.packages // [] | map({(.name): .version}) | add // {};'
-          npm='def versions(lock): lock.packages // {} | with_entries(select(.key != "" and .value.version != null) | .value |= .version);'
-          majors=$( { lock_majors composer.lock "$composer"; lock_majors package-lock.json "$npm"; } | sort -u)
+          composer='def packages(lock): lock.packages // [] | map({name, version});'
+          npm='def packages(lock): lock.packages // {} | to_entries | map(select(.key != "" and .value.version != null) | {name: (.key | sub("^.*node_modules/"; "")), version: .value.version});'
+          lock_majors composer.lock "$composer" > majors.txt
+          lock_majors package-lock.json "$npm" >> majors.txt
+          majors=$(sort -u majors.txt)
           if [ -z "$majors" ]; then
             echo "major=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -128,10 +136,11 @@ jobs:
             [Bb]ump\ * | [Uu]pdate\ *) subject="Upgrade ${PR_TITLE#* }" ;;
             *) subject="Upgrade $PR_TITLE" ;;
           esac
-          gh pr merge "$PR_URL" --squash --delete-branch --subject "$subject"
+          gh pr merge "$PR_URL" --squash --delete-branch --subject "$subject" --match-head-commit "$HEAD_SHA"
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ github.token }}
 
   request-review:
