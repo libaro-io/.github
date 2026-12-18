@@ -45,6 +45,17 @@ updates:
       semver-patch-days: 1
     open-pull-requests-limit: 5
     groups:
+      vite:
+        patterns:
+          - "vite"
+          - "vite-plus"
+          - "@voidzero-dev/*"
+      vite-security:
+        applies-to: security-updates
+        patterns:
+          - "vite"
+          - "vite-plus"
+          - "@voidzero-dev/*"
       npm-minor-patch:
         update-types:
           - "minor"
