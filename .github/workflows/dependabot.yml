@@ -172,7 +172,7 @@ jobs:
           cutoff=$(date -u -d '1 day ago' +%Y-%m-%dT%H:%M:%SZ)
           stale=$(gh pr list --repo "$REPOSITORY" --author app/dependabot --base develop --state open \
             --json number,createdAt,reviewRequests,latestReviews \
-            --jq ".[] | select(.createdAt < \"$cutoff\" and (.reviewRequests | length) == 0 and (.latestReviews | length) == 0) | .number")
+            --jq ".[] | select(.number != $PR_NUMBER and .createdAt < \"$cutoff\" and (.reviewRequests | length) == 0 and (.latestReviews | length) == 0) | .number")
           args=()
           IFS=',' read -ra reviewers <<< "$REVIEWERS"
           for reviewer in "${reviewers[@]}"; do args+=(-f "reviewers[]=$reviewer"); done
@@ -182,5 +182,6 @@ jobs:
           done
         env:
           REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           REVIEWERS: ${{ inputs.reviewers }}
           GH_TOKEN: ${{ github.token }}
