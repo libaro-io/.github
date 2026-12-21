@@ -105,15 +105,27 @@ jobs:
         with:
           github-token: ${{ github.token }}
 
-      # Majors are merged only for GitHub Actions and Composer dev dependencies,
-      # which are never installed on the server (--no-dev).
+      # The update type of fetch-metadata is the highest one in the pull request,
+      # indirect packages included, so the majors are read per dependency. An
+      # indirect major is left to the build. A direct major is merged only for
+      # GitHub Actions and Composer dev dependencies, which are never installed
+      # on the server (--no-dev).
+      - name: Check for a major update of a direct dependency
+        id: major
+        run: |
+          major=$(jq -r --arg ecosystem "$ECOSYSTEM" 'any(.[];
+            .updateType == "version-update:semver-major"
+            and .dependencyType != "indirect"
+            and ($ecosystem | startswith("github") | not)
+            and (($ecosystem == "composer" and .dependencyType == "direct:development") | not))' <<< "$DEPENDENCIES")
+          echo "major=$major" >> "$GITHUB_OUTPUT"
+        env:
+          DEPENDENCIES: ${{ steps.metadata.outputs.updated-dependencies-json }}
+          ECOSYSTEM: ${{ steps.metadata.outputs.package-ecosystem }}
+
       - name: Squash and merge
         id: merge
-        if: >-
-          steps.metadata.outputs.update-type != 'version-update:semver-major'
-          || startsWith(steps.metadata.outputs.package-ecosystem, 'github')
-          || (steps.metadata.outputs.package-ecosystem == 'composer'
-              && steps.metadata.outputs.dependency-type == 'direct:development')
+        if: steps.major.outputs.major == 'false'
         run: |
           case "$PR_TITLE" in
             [Bb]ump\ * | [Uu]pdate\ *) subject="Upgrade ${PR_TITLE#* }" ;;
