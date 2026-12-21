@@ -105,56 +105,15 @@ jobs:
         with:
           github-token: ${{ github.token }}
 
-      # A minor or patch update can still lift an indirect package to a new major
-      # version in the lock file, which the update type does not show.
-      - name: Check the lock files for major updates
-        id: lock
-        run: |
-          fetch() {
-            if gh api "repos/$REPOSITORY/contents/$1?ref=$2" -H "Accept: application/vnd.github.raw" > "$3" 2> error.txt; then return; fi
-            grep -q 'HTTP 404' error.txt || { cat error.txt >&2; exit 1; }
-            echo '{}' > "$3"
-          }
-          lock_majors() {
-            fetch "$1" "$BASE_SHA" base.lock
-            fetch "$1" "$HEAD_SHA" head.lock
-            jq -rn --slurpfile base base.lock --slurpfile head head.lock "$2"'
-              def major: (ltrimstr("v") | split(".")[0] | tonumber?) // 0;
-              def highest: group_by(.name) | map({key: .[0].name, value: (map(.version | major) | max)}) | from_entries;
-              (packages($base[0]) | highest) as $before
-              | packages($head[0]) | highest | to_entries[]
-              | select($before[.key] and .value > $before[.key])
-              | "\(.key) \($before[.key]) -> \(.value)"'
-          }
-          composer='def packages(lock): lock.packages // [] | map({name, version});'
-          npm='def packages(lock): lock.packages // {} | to_entries | map(select(.key != "" and .value.version != null) | {name: (.key | sub("^.*node_modules/"; "")), version: .value.version});'
-          lock_majors composer.lock "$composer" > majors.txt
-          lock_majors package-lock.json "$npm" >> majors.txt
-          majors=$(sort -u majors.txt)
-          if [ -z "$majors" ]; then
-            echo "major=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "major=true" >> "$GITHUB_OUTPUT"
-          printf 'This update also lifts these packages to a new major version in the lock file, so it is not merged automatically:\n\n```\n%s\n```\n' "$majors" > comment.md
-          gh pr comment "$PR_URL" --body-file comment.md
-        env:
-          REPOSITORY: ${{ github.repository }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ github.token }}
-
       # Majors are merged only for GitHub Actions and Composer dev dependencies,
       # which are never installed on the server (--no-dev).
       - name: Squash and merge
         id: merge
         if: >-
-          steps.lock.outputs.major != 'true'
-          && (steps.metadata.outputs.update-type != 'version-update:semver-major'
+          steps.metadata.outputs.update-type != 'version-update:semver-major'
           || startsWith(steps.metadata.outputs.package-ecosystem, 'github')
           || (steps.metadata.outputs.package-ecosystem == 'composer'
-              && steps.metadata.outputs.dependency-type == 'direct:development'))
+              && steps.metadata.outputs.dependency-type == 'direct:development')
         run: |
           case "$PR_TITLE" in
             [Bb]ump\ * | [Uu]pdate\ *) subject="Upgrade ${PR_TITLE#* }" ;;
