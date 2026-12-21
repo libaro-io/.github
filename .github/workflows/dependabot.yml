@@ -160,19 +160,19 @@ jobs:
 
   # A Dependabot pull request with a merge conflict gets no workflow run, and
   # Dependabot does not always rebase it, so it would wait unseen. Every run
-  # therefore asks a review for those open longer than a day.
+  # therefore asks a review for those left untouched for a day.
   request-review-stale:
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
 
     steps:
-      - name: Request a review for Dependabot pull requests open longer than a day
+      - name: Request a review for Dependabot pull requests untouched for a day
         run: |
           cutoff=$(date -u -d '1 day ago' +%Y-%m-%dT%H:%M:%SZ)
           stale=$(gh pr list --repo "$REPOSITORY" --author app/dependabot --base develop --state open \
-            --json number,createdAt,reviewRequests,latestReviews \
-            --jq ".[] | select(.number != $PR_NUMBER and .createdAt < \"$cutoff\" and (.reviewRequests | length) == 0 and (.latestReviews | length) == 0) | .number")
+            --json number,updatedAt,reviewRequests,latestReviews \
+            --jq ".[] | select(.number != $PR_NUMBER and .updatedAt < \"$cutoff\" and (.reviewRequests | length) == 0 and (.latestReviews | length) == 0) | .number")
           args=()
           IFS=',' read -ra reviewers <<< "$REVIEWERS"
           for reviewer in "${reviewers[@]}"; do args+=(-f "reviewers[]=$reviewer"); done
