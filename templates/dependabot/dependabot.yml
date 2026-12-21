@@ -24,9 +24,8 @@ updates:
           - "patch"
       composer-security:
         applies-to: security-updates
-        update-types:
-          - "minor"
-          - "patch"
+        patterns:
+          - "*"
 
   - package-ecosystem: "npm"
     directory: "/"
@@ -62,9 +61,8 @@ updates:
           - "patch"
       npm-security:
         applies-to: security-updates
-        update-types:
-          - "minor"
-          - "patch"
+        patterns:
+          - "*"
 
   - package-ecosystem: "github-actions"
     directory: "/"
