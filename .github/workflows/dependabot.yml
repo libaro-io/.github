@@ -163,8 +163,6 @@ jobs:
   # therefore asks a review for those left untouched for a day.
   request-review-stale:
     runs-on: ubuntu-latest
-    concurrency:
-      group: dependabot-stale-${{ github.repository }}
     permissions:
       pull-requests: write
 
@@ -177,6 +175,8 @@ jobs:
             --jq ".[] | select(.number != $PR_NUMBER and .updatedAt < \"$cutoff\" and (.reviewRequests | length) == 0 and (.latestReviews | length) == 0) | .number")
           IFS=',' read -ra reviewers <<< "$REVIEWERS"
           for number in $stale; do
+            requested=$(gh pr view "$number" --repo "$REPOSITORY" --json reviewRequests --jq '.reviewRequests | length') || continue
+            [ "$requested" -eq 0 ] || continue
             for reviewer in "${reviewers[@]}"; do
               gh api --method POST "repos/$REPOSITORY/pulls/$number/requested_reviewers" -f "reviewers[]=$reviewer" --silent \
                 || echo "::warning::Could not request a review from $reviewer on #$number"
