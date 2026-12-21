@@ -56,6 +56,13 @@ updates:
           - "vite"
           - "vite-plus"
           - "@voidzero-dev/*"
+      three:
+        patterns:
+          - "three"
+      three-security:
+        applies-to: security-updates
+        patterns:
+          - "three"
       npm-minor-patch:
         update-types:
           - "minor"
