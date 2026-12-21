@@ -14,3 +14,5 @@ jobs:
       contents: write
       pull-requests: write
     uses: libaro-io/.github/.github/workflows/dependabot.yml@main
+    secrets:
+      FONTAWESOME_NPM_TOKEN: ${{ secrets.FONTAWESOME_NPM_TOKEN }}
