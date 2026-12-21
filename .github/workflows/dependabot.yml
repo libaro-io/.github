@@ -163,6 +163,8 @@ jobs:
   # therefore asks a review for those left untouched for a day.
   request-review-stale:
     runs-on: ubuntu-latest
+    concurrency:
+      group: dependabot-stale-${{ github.repository }}
     permissions:
       pull-requests: write
 
