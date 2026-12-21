@@ -11,3 +11,5 @@
     uses: libaro-io/.github/.github/workflows/dependabot.yml@main
     with:
       ci-result: ${{ needs.ci.result }}
+    secrets:
+      FONTAWESOME_NPM_TOKEN: ${{ secrets.FONTAWESOME_NPM_TOKEN }}
